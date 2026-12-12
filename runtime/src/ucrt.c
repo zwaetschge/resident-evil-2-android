@@ -189,9 +189,14 @@ static void ucrt_strcpy_s_(CPU *c)
 static void ucrt_strcat_s_(CPU *c)
 {
     char *dst = AP(0); size_t cap = (size_t)A(1); const char *src = AS(2);
-    if (!dst || !cap || !src) RET(22);
-    size_t dl = strlen(dst), sl = strlen(src);
-    if (dl + sl >= cap) { dst[0] = 0; RET(34); }
+    if (!dst || !cap) RET(EINVAL);
+    if (!src) { dst[0] = 0; RET(EINVAL); }
+    /* Validate the destination before touching the source. Only inspect
+     * bytes that can fit, including the terminating NUL. */
+    size_t dl = strnlen(dst, cap);
+    if (dl == cap) { dst[0] = 0; RET(EINVAL); }
+    size_t sl = strnlen(src, cap - dl);
+    if (sl == cap - dl) { dst[0] = 0; RET(ERANGE); }
     memcpy(dst + dl, src, sl + 1); RET(0);
 }
 static void ucrt_strncpy_s_(CPU *c)
