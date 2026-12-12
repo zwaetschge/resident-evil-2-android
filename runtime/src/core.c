@@ -71,6 +71,8 @@ void w64_backtrace(CPU *c)
             n++;
         }
     }
+#ifndef __ANDROID__
+    /* Raw code windows and stack words are for local host debugging only. */
     if (first_caller) {
         w64_module_t *m = w64_module_by_va(first_caller);
         if (m && first_caller >= m->base + 0x1020 && first_caller + 16 <= m->base + m->size) {
@@ -87,6 +89,7 @@ void w64_backtrace(CPU *c)
                 (unsigned long long)rd64(c->rsp), (unsigned long long)rd64(c->rsp + 8),
                 (unsigned long long)rd64(c->rsp + 16), (unsigned long long)rd64(c->rsp + 24));
     }
+#endif
 }
 
 void w64_fatal(CPU *c, const char *fmt, ...)

@@ -4,6 +4,7 @@
  */
 #define _GNU_SOURCE
 #include "w64.h"
+#include "fault_access.h"
 #include <SDL3/SDL.h>
 #include <android/log.h>
 #include <android/native_window.h>
@@ -68,6 +69,13 @@ static void on_fault(int sig, siginfo_t *si, void *uc)
     w64_log("[CRASH] signal %d addr=%p host_pc=%p (%s in %s) lr=%#llx sp=%#llx guest_fn=%#llx+%#zx last_hostfn=%s",
             sig, si ? si->si_addr : NULL, hpc, hsym, hobj, lr, sp,
             (unsigned long long)gva, goff, w64_current_hostfn());
+#if defined(__aarch64__)
+    if (uc && si && si->si_code > 0 && (sig == SIGSEGV || sig == SIGBUS)) {
+        const mcontext_t *mc = &((ucontext_t *)uc)->uc_mcontext;
+        re2_access a = re2_fault_access(mc->__reserved, sizeof mc->__reserved);
+        w64_log("[fault-access] op=%s bytes=%u si_code=%d", a.access, a.bytes, si->si_code);
+    }
+#endif
 #ifdef W64_LAZY_JIT
     { void w64_jit_sync_fault(CPU *c); if (w64_teb) w64_jit_sync_fault(w64_cpu()); }
 #endif
