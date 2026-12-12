@@ -84,14 +84,51 @@ public class PadView extends View {
 
     static final String POSITION_KEY = "shoulder_positions";
     private static final int FIRST = 4, END = 8;
-    private final float[] positions;
+    private final ShoulderLayout layout;
     private final boolean editing;
     private final RectF original = new RectF();
-    private int dragging = -1;
+    private int dragging = -1, selected = 6; // LT
+    private Runnable selectionChanged;
+    void onSelectionChanged(Runnable callback) {
+        selectionChanged = callback;
+        callback.run();
+    }
+
+    String selectionLabel() { return btns[selected].label; }
+    int sizePercent() { return layout.percent(selected - FIRST); }
+
+    boolean resize(int delta) {
+        int next = sizePercent() + delta;
+        if (dragging >= 0 || next < ShoulderLayout.MIN || next > ShoulderLayout.MAX) return false;
+        RectF r = btns[selected].r;
+        original.set(r);
+        scale(r, next, Math.min(getWidth(), getHeight()) / 12f);
+        if (blocked(r)) {
+            r.set(original);
+            return false;
+        }
+        layout.setSize(selected - FIRST, next);
+        rememberCenter(selected);
+        selectionChanged.run();
+        invalidate();
+        return true;
+    }
+
+    private void rememberCenter(int i) {
+        int k = (i - FIRST) * 2;
+        layout.values[k] = btns[i].r.centerX() / getWidth();
+        layout.values[k+1] = btns[i].r.centerY() / getHeight();
+    }
+
+    private void scale(RectF r, int percent, float u) {
+        float x = r.centerX(), y = r.centerY(), unit = u * percent / 100f;
+        r.set(0, 0, unit * 2.1f, unit * .9f);
+        place(r, x, y);
+    }
     private float dx, dy;
 
     static float[] loadPositions(SharedPreferences prefs) {
-        float[] result = new float[2 * (END - FIRST)];
+        float[] result = new float[ShoulderLayout.COUNT];
         for (int i = 0; i < result.length; i++)
             result[i] = prefs.getFloat(POSITION_KEY + i, -1f);
         return result;
@@ -99,22 +136,23 @@ public class PadView extends View {
 
     void savePositions(SharedPreferences prefs) {
         SharedPreferences.Editor editor = prefs.edit();
-        for (int i = 0; i < positions.length; i++) {
-            if (positions[i] < 0) editor.remove(POSITION_KEY + i);
-            else editor.putFloat(POSITION_KEY + i, positions[i]);
+        for (int i = 0; i < layout.values.length; i++) {
+            if (layout.values[i] < 0) editor.remove(POSITION_KEY + i);
+            else editor.putFloat(POSITION_KEY + i, layout.values[i]);
         }
         editor.apply();
     }
 
     void resetPositions() {
-        java.util.Arrays.fill(positions, -1f);
+        layout.reset();
         layoutButtons(getWidth(), getHeight());
+        selectionChanged.run();
         invalidate();
     }
 
     PadView(Context c, String touchMode, float[] positions, boolean editing) {
         super(c);
-        this.positions = positions;
+        layout = new ShoulderLayout(positions);
         this.editing = editing;
         if ("on".equals(touchMode)) shown = true;
         else if ("off".equals(touchMode)) shown = false;
@@ -163,8 +201,9 @@ public class PadView extends View {
         text.setTextSize(u * 0.42f);
         for (int i = FIRST; i < END; i++) {
             int k = (i - FIRST) * 2;
-            if (positions[k] >= 0 && positions[k + 1] >= 0)
-                place(btns[i].r, positions[k] * w, positions[k + 1] * h);
+            if (layout.percent(i - FIRST) != 100) scale(btns[i].r, layout.percent(i - FIRST), u);
+            if (layout.values[k] >= 0 && layout.values[k + 1] >= 0)
+                place(btns[i].r, layout.values[k] * w, layout.values[k + 1] * h);
         }
     }
 
@@ -175,11 +214,10 @@ public class PadView extends View {
     }
 
     private boolean blocked(RectF r) {
-        RectF area = new RectF(r);
-        area.inset(-r.width() * .14f, -r.height() * .14f);
+        RectF area = r;
         if (RectF.intersects(area, toggle)) return true;
-        for (Btn b : btns)
-            if (b.r != r && RectF.intersects(area, b.r)) return true;
+        for (int i = 0; i < btns.length; i++)
+            if (btns[i].r != r && RectF.intersects(area, hitArea(i))) return true;
         return nearStick(area, stickCx, stickCy, stickR * 1.45f)
                 || nearStick(area, rStickCx, rStickCy, rStickR * 1.38f);
     }
@@ -195,7 +233,8 @@ public class PadView extends View {
             for (int i = FIRST; i < END; i++) {
                 RectF r = btns[i].r;
                 if (!r.contains(e.getX(), e.getY())) continue;
-                dragging = i;
+                selected = dragging = i;
+                selectionChanged.run();
                 original.set(r);
                 dx = r.centerX() - e.getX();
                 dy = r.centerY() - e.getY();
@@ -210,11 +249,7 @@ public class PadView extends View {
                 dragging = -1;
             } else if (action == MotionEvent.ACTION_UP) {
                 if (blocked(r)) r.set(original);
-                else {
-                    int k = (dragging - FIRST) * 2;
-                    positions[k] = r.centerX() / getWidth();
-                    positions[k + 1] = r.centerY() / getHeight();
-                }
+                else rememberCenter(dragging);
                 dragging = -1;
             }
         }
@@ -241,9 +276,9 @@ public class PadView extends View {
         cv.drawCircle(rStickCx + rx * rStickR, rStickCy - ry * rStickR, rStickR * 0.4f, fill);
         for (Btn b : btns) {
             if (editing && (b.bits & (LB | RB | LT | RT)) != 0) {
-                boolean active = dragging >= 0 && btns[dragging] == b;
+                boolean active = btns[selected] == b;
                 fill.setColor(active && blocked(b.r) ? 0xffac3036 : active ? 0xff117268 : 0xff23564f);
-                stroke.setColor(0xff79e5ce);
+                stroke.setColor(active ? 0xffffffff : 0xff79e5ce);
                 cv.drawRoundRect(b.r, 14, 14, fill);
                 cv.drawRoundRect(b.r, 14, 14, stroke);
                 stroke.setColor(Color.argb(170, 255, 255, 255));
@@ -258,6 +293,14 @@ public class PadView extends View {
         }
     }
 
+    private RectF hitArea(int i) {
+        RectF r = btns[i].r;
+        if (i >= FIRST && i < END) return r;
+        RectF padded = new RectF(r);
+        padded.inset(-r.width() * .14f, -r.height() * .14f);
+        return padded;
+    }
+
     private int hit(float x, float y) {
         if (toggle.contains(x, y)) return -3;
         if (!shown) return -2;
@@ -266,9 +309,7 @@ public class PadView extends View {
         float rdx = x - rStickCx, rdy = y - rStickCy;
         if (rdx * rdx + rdy * rdy < rStickR * rStickR * 1.9f) return -4;
         for (int i = 0; i < btns.length; i++) {
-            RectF r = new RectF(btns[i].r);
-            r.inset(-r.width() * 0.14f, -r.height() * 0.14f);
-            if (r.contains(x, y)) return i;
+            if (hitArea(i).contains(x, y)) return i;
         }
         return -2;
     }

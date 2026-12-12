@@ -700,6 +700,25 @@ public class Launcher extends Activity {
         hint.setText(R.string.pad_hint);
         hint.setTextColor(0xff79e5ce);
         bar.addView(hint, new LinearLayout.LayoutParams(0, -2, 1));
+        Button smaller = new Button(this), larger = new Button(this);
+        smaller.setText(R.string.pad_minus);
+        larger.setText(R.string.pad_plus);
+        smaller.setContentDescription(getString(R.string.pad_smaller));
+        larger.setContentDescription(getString(R.string.pad_larger));
+        TextView size = new TextView(this);
+        size.setGravity(android.view.Gravity.CENTER);
+        size.setTextColor(0xffffffff);
+        bar.addView(smaller, dp(52), dp(52));
+        bar.addView(size, dp(82), -2);
+        bar.addView(larger, dp(52), dp(52));
+        pad.onSelectionChanged(() -> {
+            size.setText(getString(R.string.pad_size, pad.selectionLabel(), pad.sizePercent()));
+            smaller.setEnabled(pad.sizePercent() > ShoulderLayout.MIN);
+            larger.setEnabled(pad.sizePercent() < ShoulderLayout.MAX);
+            hint.setText(R.string.pad_hint);
+        });
+        smaller.setOnClickListener(v -> { if (!pad.resize(-10)) hint.setText(R.string.pad_blocked); });
+        larger.setOnClickListener(v -> { if (!pad.resize(10)) hint.setText(R.string.pad_blocked); });
         Button reset = new Button(this), cancel = new Button(this), save = new Button(this);
         reset.setText(R.string.pad_reset);
         cancel.setText(R.string.btn_cancel);
