@@ -5,6 +5,7 @@
 // factory, and knows the handful of methods the generic forwarding cannot call:
 //   - float arguments / results (ClearDepthStencilView, Set/GetResourceMinLOD),
 //   - DXGI descriptions with WCHAR names (DXVK native: 4-byte wchar_t, Windows: 2 bytes).
+#include "present_window.h"
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
@@ -728,11 +729,11 @@ extern "C" int32_t hp_native_present(int kind, void* self, uint64_t fn, uint32_t
         }
     }
     if (n == 1 || n == 100 || n == 1000) w64_log("[dxgi] %lu presents", n);
-    static struct timespec t0;
-    if (n % 300 == 1) {
-        struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t);
-        if (n > 1) w64_log("[dxgi] %.1f fps", 300.0 / ((t.tv_sec - t0.tv_sec) + (t.tv_nsec - t0.tv_nsec) / 1e9));
-        t0 = t;
+    if (hr == S_OK && !(flags & DXGI_PRESENT_TEST)) {
+        static PresentWindow window;
+        double fps, max_ms;
+        if (window.sample(mono_ns(), fps, max_ms))
+            w64_log("[dxgi] %.1f fps max_present_gap_ms=%.1f", fps, max_ms);
     }
     return hr;
 }

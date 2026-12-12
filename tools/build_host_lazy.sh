@@ -26,7 +26,7 @@ done
 D=build/dxvk-src
 DX="-DDXVK_NATIVE -DDXVK_PLATFORM_LINUX -DNOMINMAX -I$D -I$D/include -I$D/src/util -I$D/include/native -I$D/include/native/windows -I$D/include/native/directx -I$D/generated"
 o=build/host-lazy/rt/hp_d3d11.o
-if [ ! -f "$o" ] || [ gfx/hp_d3d11.cpp -nt "$o" ]; then
+if [ ! -f "$o" ] || [ gfx/hp_d3d11.cpp -nt "$o" ] || [ gfx/present_window.h -nt "$o" ]; then
   clang++ -std=c++17 -O1 -g -w $DX -c gfx/hp_d3d11.cpp -o "$o"
 fi
 

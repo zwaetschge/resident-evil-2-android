@@ -337,7 +337,7 @@ public class Launcher extends Activity {
             appendTailFiltered(sb, errFile, 64L * 1024L, "copy-log");
         }
         appendAppLogcat(sb);
-        String out = sb.toString();
+        String out = MetricRefs.compact(sb.toString());
         ClipboardManager cm = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
         if (cm != null) {
             cm.setPrimaryClip(ClipData.newPlainText("re2-runtime.log", out));
@@ -375,7 +375,7 @@ public class Launcher extends Activity {
         }
 
         appendAppLogcat(sb);
-        return sb.toString();
+        return MetricRefs.compact(sb.toString());
     }
 
     // Launcher and :game have different PIDs but share the app UID.
