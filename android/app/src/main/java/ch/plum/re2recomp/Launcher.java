@@ -539,6 +539,11 @@ public class Launcher extends Activity {
         settingsRow2.addView(removeDrvBtn, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT));
         settingsRow2.addView(touchBtn, wp);
         col.addView(settingsRow2);
+        Button editPad = new Button(this);
+        editPad.setText(R.string.pad_edit);
+        editPad.setOnClickListener(v -> editShoulders());
+        col.addView(editPad, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         updateSettingButtons();
 
         LinearLayout toolsRow = new LinearLayout(this);
@@ -666,6 +671,52 @@ public class Launcher extends Activity {
         }, "unpack").start();
     }
 
+    private void editShoulders() {
+        android.app.Dialog dialog = new android.app.Dialog(this,
+                android.R.style.Theme_DeviceDefault_NoActionBar_Fullscreen);
+        SharedPreferences prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setBackgroundColor(0xff0c0d10);
+        android.widget.FrameLayout preview = new android.widget.FrameLayout(this);
+        root.addView(preview, new LinearLayout.LayoutParams(-1, 0, 1));
+        PadView pad = new PadView(this, "on", PadView.loadPositions(prefs), true);
+        pad.setBackgroundColor(0xff20242a);
+        preview.addView(pad, new android.widget.FrameLayout.LayoutParams(-1, -1, android.view.Gravity.CENTER));
+        // Fit the full game aspect ratio above the controls without stretching the hit areas.
+        preview.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
+            if (root.getHeight() == 0) return;
+            int width = Math.round(root.getWidth() * (float)v.getHeight() / root.getHeight());
+            if (width > 0 && pad.getLayoutParams().width != width) {
+                ViewGroup.LayoutParams params = pad.getLayoutParams();
+                params.width = width;
+                pad.setLayoutParams(params);
+            }
+        });
+        LinearLayout bar = new LinearLayout(this);
+        bar.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        bar.setPadding(dp(12), dp(4), dp(12), dp(4));
+        TextView hint = new TextView(this);
+        hint.setText(R.string.pad_hint);
+        hint.setTextColor(0xff79e5ce);
+        bar.addView(hint, new LinearLayout.LayoutParams(0, -2, 1));
+        Button reset = new Button(this), cancel = new Button(this), save = new Button(this);
+        reset.setText(R.string.pad_reset);
+        cancel.setText(R.string.btn_cancel);
+        save.setText(R.string.pad_save);
+        reset.setOnClickListener(v -> pad.resetPositions());
+        cancel.setOnClickListener(v -> dialog.dismiss());
+        save.setOnClickListener(v -> { pad.savePositions(prefs); dialog.dismiss(); });
+        bar.addView(reset);
+        bar.addView(cancel);
+        bar.addView(save);
+        root.addView(bar);
+        dialog.setContentView(root);
+        dialog.getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_FULLSCREEN
+                | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
+        dialog.show();
+    }
+
     private void startGame() {
         SharedPreferences p = getSharedPreferences(PREFS, MODE_PRIVATE);
         Intent i = new Intent(this, Re2Activity.class);
@@ -675,6 +726,7 @@ public class Launcher extends Activity {
         i.putExtra("res_mode", p.getString(PREF_RES, defaultRes()));
         i.putExtra("gfx_preset", p.getString(PREF_PRESET, defaultPreset()));
         i.putExtra("fps_cap", p.getInt(PREF_FPS, defaultFps()));
+        i.putExtra(PadView.POSITION_KEY, PadView.loadPositions(p));
         i.putExtra("touch_mode", p.getString(PREF_TOUCH, "auto"));
         VulkanDriverManager.CustomDriver cd = VulkanDriverManager.findSelected(this, p);
         if (cd != null) {

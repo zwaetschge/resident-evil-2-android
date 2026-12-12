@@ -129,7 +129,9 @@ public class Re2Activity extends SDLActivity {
         SharedPreferences prefs = getSharedPreferences(Launcher.PREFS, MODE_PRIVATE);
         touchMode = (in != null && in.hasExtra("touch_mode")) ? in.getStringExtra("touch_mode") : prefs.getString(Launcher.PREF_TOUCH, "auto");
         if (mLayout != null) {
-            padView = new PadView(this, touchMode);
+            float[] positions = in == null ? null : in.getFloatArrayExtra(PadView.POSITION_KEY);
+            padView = new PadView(this, touchMode,
+                    positions != null ? positions : PadView.loadPositions(prefs), false);
             mLayout.addView(padView,
                     new RelativeLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
