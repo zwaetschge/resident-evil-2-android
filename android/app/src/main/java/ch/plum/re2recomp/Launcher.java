@@ -330,16 +330,13 @@ public class Launcher extends Activity {
         appendDiagnosticHeader(sb);
         File logFile = new File(userDir(this), "runtime.log");
         boolean hasLog = logFile.isFile() && logFile.length() > 0L;
-        if (hasLog) {
-            appendTailFiltered(sb, logFile, 256L * 1024L, "copy-log");
-        }
+        appendTailFiltered(sb, logFile, 256L * 1024L, "copy-log");
         File errFile = new File(userDir(this), "stderr.log");
         if (errFile.isFile() && errFile.length() > 0L) {
-            String errTail = readSmallFile(errFile);
-            if (!errTail.isEmpty()) {
-                sb.append("\n--- stderr / JIT ---\n").append(errTail).append('\n');
-            }
+            sb.append("\n--- stderr / JIT ---\n");
+            appendTailFiltered(sb, errFile, 64L * 1024L, "copy-log");
         }
+        appendAppLogcat(sb);
         String out = sb.toString();
         ClipboardManager cm = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
         if (cm != null) {
@@ -377,9 +374,15 @@ public class Launcher extends Activity {
             }
         }
 
+        appendAppLogcat(sb);
+        return sb.toString();
+    }
+
+    // Launcher and :game have different PIDs but share the app UID.
+    private void appendAppLogcat(StringBuilder sb) {
         sb.append("\n=== logcat (recent process lines) ===\n");
         try {
-            Process proc = new ProcessBuilder("logcat", "-d", "-t", "200", "--pid=" + android.os.Process.myPid())
+            Process proc = new ProcessBuilder("logcat", "-d", "-t", "200", "--uid=" + android.os.Process.myUid())
                     .redirectErrorStream(true).start();
             try (BufferedReader br = new BufferedReader(new InputStreamReader(proc.getInputStream(), StandardCharsets.UTF_8))) {
                 String line;
@@ -393,7 +396,6 @@ public class Launcher extends Activity {
         } catch (Exception e) {
             sb.append("(logcat unavailable: ").append(e.getMessage()).append(")\n");
         }
-        return sb.toString();
     }
 
     private void exportRuntimeLog() {

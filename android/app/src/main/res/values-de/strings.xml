@@ -46,7 +46,7 @@
     <string name="status_jit_cache_cleared">JIT-Code-Cache geleert. Funktionen werden beim nächsten Start frisch kompiliert.</string>
     <string name="status_jit_cache_empty">leer</string>
     <string name="status_log_copied">Diagnose-Header + Runtime-Log in die Zwischenablage kopiert (%1$d KB).</string>
-    <string name="status_log_empty">Noch kein Runtime-Log vorhanden. Diagnose-Header wurde kopiert.</string>
+    <string name="status_log_empty">Kein Laufzeitprotokoll gefunden. Verfügbare Diagnosedaten kopiert.</string>
     <string name="status_log_exported">Log für GitHub exportiert (%1$d KB).</string>
     <string name="status_log_export_failed">Log-Export fehlgeschlagen: %1$s</string>
     <string name="status_ready_to_play">%1$s Bereit zum Spielen.</string>
